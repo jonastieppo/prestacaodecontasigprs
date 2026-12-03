@@ -1,0 +1,14 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+
+# Arquivos temporários do Excel/LibreOffice (criados enquanto a planilha está aberta)
+~$*.xlsx
+.~lock.*#
+
+# ATENÇÃO: não ignore dados/prestacao-contas.xlsx — a página precisa dele publicado.

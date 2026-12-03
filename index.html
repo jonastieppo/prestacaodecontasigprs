@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prestação de Contas – Comissão de Aprovados IGP</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Prestação de contas do dinheiro arrecadado pela comissão de aprovados do IGP e do que foi feito com ele.">
+<style>
+  :root {
+    --texto: #1f2328;
+    --suave: #5b636d;
+    --borda: #d9dde2;
+    --fundo: #f6f7f9;
+    --cartao: #ffffff;
+    --destaque: #14532d;
+    --destaque-fundo: #ecf6ef;
+    --negativo: #9f1c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--texto);
+    background: var(--fundo);
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 1.15rem; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--borda); }
+  .atualizacao { margin: 0; color: var(--suave); }
+  .intro { margin: 8px 0 0; color: var(--suave); }
+
+  .cartoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .cartao {
+    background: var(--cartao);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .cartao .rotulo { display: block; font-size: 0.875rem; color: var(--suave); }
+  .cartao .valor { display: block; font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cartao.saldo {
+    grid-column: 1 / -1;
+    background: var(--destaque-fundo);
+    border-color: var(--destaque);
+  }
+  .cartao.saldo .rotulo { color: var(--destaque); font-weight: 600; }
+  .cartao.saldo .valor { font-size: 2rem; color: var(--destaque); }
+  .cartao.saldo.negativo { background: #fbeeee; border-color: var(--negativo); }
+  .cartao.saldo.negativo .rotulo, .cartao.saldo.negativo .valor { color: var(--negativo); }
+
+  .tabela-wrap { overflow-x: auto; background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--suave); font-weight: 600; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.data { white-space: nowrap; }
+  .vazio { color: var(--suave); padding: 12px; margin: 0; }
+  a { color: #0b57a4; }
+
+  .nota { margin-top: 32px; font-size: 0.9rem; color: var(--suave); border-top: 1px solid var(--borda); padding-top: 16px; }
+  .nota p { margin: 0 0 8px; }
+
+  .erro {
+    background: #fbeeee;
+    border: 1px solid var(--negativo);
+    color: var(--negativo);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .erro p { margin: 0 0 6px; }
+  .erro p:last-child { margin-bottom: 0; }
+  .carregando { color: var(--suave); }
+  [hidden] { display: none !important; }
+
+  /* Celular: tabelas viram uma lista de blocos, sem rolagem lateral */
+  @media (max-width: 560px) {
+    h1 { font-size: 1.3rem; }
+    .cartoes { grid-template-columns: 1fr 1fr; }
+    .cartao .valor { font-size: 1.15rem; }
+    .cartao.saldo .valor { font-size: 1.75rem; }
+    .tabela-wrap { overflow: visible; }
+    table, thead, tbody, tr, td { display: block; width: 100%; }
+    thead { display: none; }
+    tr { padding: 10px 12px; border-bottom: 1px solid var(--borda); }
+    tbody tr:last-child { border-bottom: 0; }
+    td { border: 0; padding: 1px 0; text-align: left; }
+    td.num { text-align: left; }
+    td.sem-link { display: none; }
+    td[data-rotulo]::before { content: attr(data-rotulo) ": "; color: var(--suave); font-size: 0.85rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Prestação de Contas – Comissão de Aprovados IGP</h1>
+    <p class="atualizacao">Última atualização: <strong id="ultima-atualizacao">—</strong></p>
+    <p class="intro">Quanto a comissão arrecadou e onde o dinheiro foi usado: assinatura do Claude (criação de mídias e pesquisa de fontes) e impulsionamento de postagens no Instagram.</p>
+  </header>
+
+  <p id="carregando" class="carregando">Carregando dados…</p>
+
+  <div id="erro" class="erro" role="alert" hidden></div>
+
+  <div id="conteudo" hidden>
+    <section aria-labelledby="t-financeiro">
+      <h2 id="t-financeiro">Financeiro</h2>
+      <div class="cartoes">
+        <div class="cartao saldo" id="cartao-saldo"><span class="rotulo">Saldo em caixa</span><span class="valor" id="saldo"></span></div>
+        <div class="cartao"><span class="rotulo">Total arrecadado</span><span class="valor" id="total-arrecadado"></span></div>
+        <div class="cartao"><span class="rotulo">Total gasto</span><span class="valor" id="total-gasto"></span></div>
+        <div class="cartao"><span class="rotulo">Assinatura Claude</span><span class="valor" id="gasto-claude"></span></div>
+        <div class="cartao"><span class="rotulo">Impulsionamento Instagram</span><span class="valor" id="gasto-impulsionamento"></span></div>
+        <div class="cartao"><span class="rotulo">Outros gastos</span><span class="valor" id="gasto-outros"></span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-alcance">
+      <h2 id="t-alcance">Alcance e produção</h2>
+      <div class="cartoes">
+        <div class="cartao"><span class="rotulo">Contribuições recebidas</span><span class="valor" id="n-contribuicoes"></span></div>
+        <div class="cartao"><span class="rotulo">Mídias criadas</span><span class="valor" id="midias-criadas"></span></div>
+        <div class="cartao"><span class="rotulo">Mídias publicadas</span><span class="valor" id="midias-publicadas"></span></div>
+        <div class="cartao"><span class="rotulo">Postagens impulsionadas</span><span class="valor" id="midias-impulsionadas"></span></div>
+        <div class="cartao"><span class="rotulo">Alcance somado das postagens*</span><span class="valor" id="alcance"></span></div>
+        <div class="cartao"><span class="rotulo">Interações</span><span class="valor" id="interacoes"></span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-gastos">
+      <h2 id="t-gastos">Gastos</h2>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th class="num">Valor</th></tr></thead>
+          <tbody id="lista-gastos"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="t-midias">
+      <h2 id="t-midias">Mídias publicadas</h2>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Tipo</th><th>Tema</th><th class="num">Alcance</th><th>Link</th></tr></thead>
+          <tbody id="lista-midias"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer class="nota">
+    <p>* <strong>Alcance somado das postagens</strong> é a soma do alcance de cada postagem. A mesma pessoa pode ter visto mais de uma postagem, então esse número é maior que o total de pessoas diferentes alcançadas.</p>
+    <p>Dados atualizados manualmente toda semana.</p>
+  </footer>
+</main>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.mini.min.js"
+        integrity="sha384-NG/W3xvO3ynQEcDQYIOcZTXRtwUs83cLv1FIl9PuqWPDuNhsMRF6wutlNLFwlb71"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var ARQUIVO = 'dados/prestacao-contas.xlsx';
+
+  // Colunas obrigatórias de cada aba (lidas pelo nome do cabeçalho, nunca pela posição).
+  var COLUNAS = {
+    'Entradas': ['Data', 'Valor (R$)'],
+    'Gastos': ['Data', 'Categoria', 'Descrição', 'Valor (R$)'],
+    'Mídias': ['Data', 'Tipo', 'Tema / Título', 'Publicada', 'Impulsionada', 'Alcance (pessoas)', 'Interações']
+  };
+
+  var moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  var inteiro = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+
+  // ---------- utilidades ----------
+
+  // Normaliza texto para comparar nomes (acentos/maiúsculas/espaços não atrapalham).
+  function chave(s) {
+    return String(s == null ? '' : s)
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function vazio(v) {
+    return v == null || (typeof v === 'string' && v.trim() === '');
+  }
+
+  // Converte para número; vazio vira 0. Aceita texto como "R$ 1.234,56".
+  function numero(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    if (vazio(v)) return 0;
+    var s = String(v).replace(/R\$/i, '').replace(/\s/g, '');
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+  }
+
+  function temNumero(v) {
+    if (typeof v === 'number') return isFinite(v);
+    return !vazio(v) && isFinite(parseFloat(String(v).replace(/R\$/i, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.')));
+  }
+
+  function booleano(v) {
+    if (v === true || v === 1) return true;
+    if (typeof v === 'string') {
+      var s = chave(v);
+      return s === 'true' || s === 'verdadeiro' || s === 'sim';
+    }
+    return false;
+  }
+
+  function comoData(v) {
+    if (v instanceof Date && !isNaN(v)) return v;
+    if (typeof v === 'string') {
+      var m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    }
+    return null;
+  }
+
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+
+  function formatarData(d) {
+    if (!d) return '—';
+    return dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  function linkSeguro(v) {
+    if (vazio(v)) return null;
+    var s = String(v).trim();
+    return /^https?:\/\//i.test(s) ? s : null;
+  }
+
+  function el(tag, texto, classe, rotulo) {
+    var e = document.createElement(tag);
+    if (texto != null) e.textContent = texto;
+    if (classe) e.className = classe;
+    if (rotulo) e.setAttribute('data-rotulo', rotulo);
+    return e;
+  }
+
+  function definir(id, texto) { document.getElementById(id).textContent = texto; }
+
+  // ---------- leitura da planilha ----------
+
+  // Lê uma aba como lista de objetos { 'Nome da coluna oficial': valor }.
+  function lerAba(wb, nomeAba, problemas) {
+    var nomeReal = wb.SheetNames.find(function (n) { return chave(n) === chave(nomeAba); });
+    if (!nomeReal) {
+      problemas.push('Aba "' + nomeAba + '" não encontrada na planilha.');
+      return [];
+    }
+    var linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeReal], { header: 1, defval: null, raw: true, blankrows: false });
+    var cabecalho = (linhas[0] || []).map(chave);
+
+    var indice = {};
+    var faltando = [];
+    COLUNAS[nomeAba].forEach(function (col) {
+      var i = cabecalho.indexOf(chave(col));
+      if (i < 0) faltando.push(col); else indice[col] = i;
+    });
+    // Colunas opcionais
+    var iLink = cabecalho.indexOf(chave('Link'));
+    if (iLink >= 0) indice['Link'] = iLink;
+
+    if (faltando.length) {
+      problemas.push('Na aba "' + nomeAba + '" faltam as colunas: ' + faltando.join(', ') + '.');
+      return [];
+    }
+
+    var registros = [];
+    for (var r = 1; r < linhas.length; r++) {
+      var linha = linhas[r] || [];
+      if (linha.every(vazio)) continue; // ignora linhas totalmente vazias
+      var obj = {};
+      Object.keys(indice).forEach(function (col) { obj[col] = linha[indice[col]]; });
+      registros.push(obj);
+    }
+    return registros;
+  }
+
+  // ---------- cálculo e exibição ----------
+
+  function mostrar(entradas, gastos, midias) {
+    var datas = [];
+    function guardaData(r) { var d = comoData(r['Data']); if (d) datas.push(d); return d; }
+
+    // Financeiro
+    var totalArrecadado = 0, nContribuicoes = 0;
+    entradas.forEach(function (r) {
+      guardaData(r);
+      totalArrecadado += numero(r['Valor (R$)']);
+      if (temNumero(r['Valor (R$)'])) nContribuicoes++;
+    });
+
+    var porCategoria = { 'assinatura claude': 0, 'impulsionamento instagram': 0, 'outros': 0 };
+    var totalGasto = 0;
+    gastos.forEach(function (r) {
+      guardaData(r);
+      var v = numero(r['Valor (R$)']);
+      totalGasto += v;
+      var c = chave(r['Categoria']);
+      if (c in porCategoria) porCategoria[c] += v;
+    });
+    var saldo = totalArrecadado - totalGasto;
+
+    // Alcance e produção
+    var criadas = 0, publicadas = 0, impulsionadas = 0, alcance = 0, interacoes = 0;
+    var listaPublicadas = [];
+    midias.forEach(function (r) {
+      var d = guardaData(r);
+      if (!vazio(r['Tema / Título'])) criadas++;
+      if (booleano(r['Impulsionada'])) impulsionadas++;
+      alcance += numero(r['Alcance (pessoas)']);
+      interacoes += numero(r['Interações']);
+      if (booleano(r['Publicada'])) {
+        publicadas++;
+        listaPublicadas.push({ data: d, r: r });
+      }
+    });
+
+    var ultima = datas.length ? new Date(Math.max.apply(null, datas)) : null;
+    definir('ultima-atualizacao', formatarData(ultima));
+
+    definir('saldo', moeda.format(saldo));
+    if (saldo < 0) document.getElementById('cartao-saldo').classList.add('negativo');
+    definir('total-arrecadado', moeda.format(totalArrecadado));
+    definir('total-gasto', moeda.format(totalGasto));
+    definir('gasto-claude', moeda.format(porCategoria['assinatura claude']));
+    definir('gasto-impulsionamento', moeda.format(porCategoria['impulsionamento instagram']));
+    definir('gasto-outros', moeda.format(porCategoria['outros']));
+
+    definir('n-contribuicoes', inteiro.format(nContribuicoes));
+    definir('midias-criadas', inteiro.format(criadas));
+    definir('midias-publicadas', inteiro.format(publicadas));
+    definir('midias-impulsionadas', inteiro.format(impulsionadas));
+    definir('alcance', inteiro.format(alcance));
+    definir('interacoes', inteiro.format(interacoes));
+
+    // Lista de gastos (mais recentes primeiro). Não exibe a coluna de comprovante.
+    var tbGastos = document.getElementById('lista-gastos');
+    var gastosOrdenados = gastos
+      .map(function (r) { return { data: comoData(r['Data']), r: r }; })
+      .sort(function (a, b) { return (b.data || 0) - (a.data || 0); });
+    if (!gastosOrdenados.length) {
+      var tr0 = el('tr'); var td0 = el('td', 'Nenhum gasto registrado.', 'vazio'); td0.colSpan = 4; tr0.appendChild(td0); tbGastos.appendChild(tr0);
+    }
+    gastosOrdenados.forEach(function (g) {
+      var tr = el('tr');
+      tr.appendChild(el('td', formatarData(g.data), 'data'));
+      tr.appendChild(el('td', vazio(g.r['Categoria']) ? '—' : String(g.r['Categoria']).trim(), null, 'Categoria'));
+      tr.appendChild(el('td', vazio(g.r['Descrição']) ? '—' : String(g.r['Descrição']).trim(), null, 'Descrição'));
+      tr.appendChild(el('td', moeda.format(numero(g.r['Valor (R$)'])), 'num', 'Valor'));
+      tbGastos.appendChild(tr);
+    });
+
+    // Lista de mídias publicadas (mais recentes primeiro)
+    var tbMidias = document.getElementById('lista-midias');
+    listaPublicadas.sort(function (a, b) { return (b.data || 0) - (a.data || 0); });
+    if (!listaPublicadas.length) {
+      var tr1 = el('tr'); var td1 = el('td', 'Nenhuma mídia publicada ainda.', 'vazio'); td1.colSpan = 5; tr1.appendChild(td1); tbMidias.appendChild(tr1);
+    }
+    listaPublicadas.forEach(function (m) {
+      var tr = el('tr');
+      tr.appendChild(el('td', formatarData(m.data), 'data'));
+      tr.appendChild(el('td', vazio(m.r['Tipo']) ? '—' : String(m.r['Tipo']).trim(), null, 'Tipo'));
+      tr.appendChild(el('td', vazio(m.r['Tema / Título']) ? '—' : String(m.r['Tema / Título']).trim(), null, 'Tema'));
+      tr.appendChild(el('td', temNumero(m.r['Alcance (pessoas)']) ? inteiro.format(numero(m.r['Alcance (pessoas)'])) : '—', 'num', 'Alcance'));
+      var tdLink = el('td', null, null, 'Link');
+      var url = linkSeguro(m.r['Link']);
+      if (url) {
+        var a = el('a', 'Ver postagem');
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        tdLink.appendChild(a);
+      } else {
+        tdLink.textContent = '—';
+        tdLink.className = 'sem-link';
+      }
+      tr.appendChild(tdLink);
+      tbMidias.appendChild(tr);
+    });
+
+    document.getElementById('carregando').hidden = true;
+    document.getElementById('conteudo').hidden = false;
+  }
+
+  function falhar(detalhes) {
+    var box = document.getElementById('erro');
+    box.textContent = '';
+    box.appendChild(el('p', 'Não foi possível carregar os dados.')).style.fontWeight = '600';
+    (detalhes || []).forEach(function (d) { box.appendChild(el('p', d)); });
+    document.getElementById('carregando').hidden = true;
+    document.getElementById('conteudo').hidden = true;
+    box.hidden = false;
+  }
+
+  // ---------- início ----------
+
+  if (typeof XLSX === 'undefined') {
+    falhar(['A biblioteca de leitura da planilha não carregou. Verifique a conexão e recarregue a página.']);
+    return;
+  }
+
+  // "?v=" com a data/hora evita que o navegador mostre uma planilha antiga do cache.
+  fetch(ARQUIVO + '?v=' + Date.now(), { cache: 'no-store' })
+    .then(function (resp) {
+      if (!resp.ok) throw new Error('Arquivo da planilha não encontrado (HTTP ' + resp.status + ').');
+      return resp.arrayBuffer();
+    })
+    .then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array', cellDates: true });
+      var problemas = [];
+      var entradas = lerAba(wb, 'Entradas', problemas);
+      var gastos = lerAba(wb, 'Gastos', problemas);
+      var midias = lerAba(wb, 'Mídias', problemas);
+      if (problemas.length) { falhar(problemas); return; }
+      mostrar(entradas, gastos, midias);
+    })
+    .catch(function (err) {
+      var msg = location.protocol === 'file:'
+        ? 'A página foi aberta direto do disco. Use um servidor local (python -m http.server) ou a versão publicada.'
+        : (err && err.message ? err.message : String(err));
+      falhar([msg]);
+    });
+})();
+</script>
+</body>
+</html>
